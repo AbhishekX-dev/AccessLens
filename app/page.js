@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 
 // Each finding represents one affected element, so its location can be shown.
 function Finding({ finding, index, needsReview = false }) {
@@ -29,6 +30,21 @@ export default function Home() {
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [scanning, setScanning] = useState(false);
+  const [statsAvailable, setStatsAvailable] = useState(false);
+  const [detailsSaved, setDetailsSaved] = useState(true);
+
+  // Restore the last results when returning from the stats page in this tab.
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem("accesslens-latest-detail");
+      if (saved) {
+        const previous = JSON.parse(saved);
+        setResult(previous);
+        setUrl(previous.url || "");
+        setStatsAvailable(Boolean(sessionStorage.getItem("accesslens-latest-scan")));
+      }
+    } catch { /* The scanner still works if browser storage is unavailable. */ }
+  }, []);
 
   // Send the URL to our server. The server opens the page and runs axe-core.
   async function runScan(event) {
@@ -45,6 +61,21 @@ export default function Home() {
       const data = await response.json();
       if (!response.ok || !data.ok) throw new Error(data.error || "The scan could not be completed.");
       setResult(data);
+      setStatsAvailable(false);
+      setDetailsSaved(true);
+      try {
+        // Keep the overview small; full findings are stored separately for the return trip.
+        sessionStorage.removeItem("accesslens-latest-detail");
+        sessionStorage.removeItem("accesslens-latest-scan");
+        const brief = (items) => items.map(({ ruleId, title, severity, wcag }) => ({ ruleId, title, severity, wcag }));
+        sessionStorage.setItem("accesslens-latest-scan", JSON.stringify({
+          url: data.url, scannedAt: data.scannedAt, summary: data.summary,
+          findings: brief(data.findings || []), incomplete: brief(data.incomplete || []),
+        }));
+        setStatsAvailable(true);
+        try { sessionStorage.setItem("accesslens-latest-detail", JSON.stringify(data)); }
+        catch { setDetailsSaved(false); }
+      } catch { /* Results remain visible even when browser storage is blocked. */ }
     } catch (scanError) {
       setError(scanError.message || "The scan could not be completed. Please try again.");
     } finally {
@@ -85,6 +116,8 @@ export default function Home() {
           <div className="result-count"><strong>{findings.length}</strong><span>affected {findings.length === 1 ? "element" : "elements"}</span></div>
         </div>
         <p className="results-note">These are automated checks, not a full accessibility audit. Review the findings and test your webpage manually as well.</p>
+        {statsAvailable ? <p><Link className="stats-link" href="/stats">View scan statistics <span aria-hidden="true">→</span></Link></p> : <p className="results-note">Statistics are unavailable because this browser could not store the scan in this tab.</p>}
+        {statsAvailable && !detailsSaved && <p className="results-note">The detailed report is too large to keep in browser storage. Returning from statistics will require a new scan.</p>}
         {findings.length === 0 ? <div className="empty"><h3>No automated violations found</h3><p>This does not guarantee that the page is fully accessible; some issues need manual testing.</p></div> :
           <div className="finding-list">{findings.map((finding, index) => <Finding key={`${finding.ruleId || "finding"}-${index}`} finding={finding} index={index} />)}</div>}
         {Array.isArray(result.incomplete) && result.incomplete.length > 0 && <section className="manual-review" aria-labelledby="review-title">

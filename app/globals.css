@@ -49,6 +49,8 @@ button:disabled { opacity: .65; cursor: wait; }
 .result-count strong { font-size: 2rem; line-height: 1; }
 .result-count span { color: var(--muted); font-size: .8rem; }
 .results-note { color: var(--muted); font-size: .9rem; margin: 18px 0; }
+.stats-link { display: inline-block; border: 1px solid var(--green); border-radius: 5px; padding: 10px 16px; background: var(--green); color: white; font-weight: 700; text-decoration: none; }
+.stats-link:hover { background: #163f33; }
 .finding-list { display: grid; gap: 12px; }
 .manual-review { margin-top: 40px; }
 .finding, .empty { padding: 24px; }
